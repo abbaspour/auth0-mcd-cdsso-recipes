@@ -1,0 +1,12 @@
+name = "session-transfer"
+main = "src/index.ts"
+compatibility_date = "2025-07-01"
+
+workers_dev = true
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+# variables go in here

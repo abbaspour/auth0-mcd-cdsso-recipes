@@ -1,0 +1,16 @@
+{
+  "name": "session-transfer",
+  "version": "0.1.0",
+  "description": "Auth0 Cross Domain SSO - Session Transfer Solution",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "compile": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250715.0",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.24.3"
+  }
+}

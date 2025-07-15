@@ -1,0 +1,8 @@
+# Auth0 tenant domain
+auth0_domain = "your-tenant.auth0.com"
+
+# Auth0 Terraform client credentials
+# These should be from a Machine-to-Machine application with the Auth0 Management API
+# and all required permissions for terraform operations
+auth0_tf_client_id     = "your-client-id"
+auth0_tf_client_secret = "your-client-secret"
