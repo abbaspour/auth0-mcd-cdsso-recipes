@@ -19,3 +19,8 @@ resource "auth0_client_credentials" "session_transfer_native" {
   client_id = auth0_client.session_transfer.id
   authentication_method = "client_secret_post"
 }
+
+
+output "session-transfer-client_id" {
+  value = auth0_client.session_transfer.client_id
+}

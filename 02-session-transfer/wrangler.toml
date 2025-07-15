@@ -4,6 +4,10 @@ compatibility_date = "2025-07-01"
 
 workers_dev = true
 
+routes = [
+    { pattern = "st.authlab.work", custom_domain = true }
+]
+
 [observability]
 enabled = true
 head_sampling_rate = 1

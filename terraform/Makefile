@@ -8,7 +8,7 @@ init:
 	terraform init
 
 # Plan Terraform changes
-plan: init
+plan:
 	terraform plan -out=tfplan
 
 # Apply Terraform changes
