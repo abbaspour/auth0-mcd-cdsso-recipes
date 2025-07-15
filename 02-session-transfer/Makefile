@@ -1,4 +1,4 @@
-.PHONY: compile build deploy
+.PHONY: compile build deploy lint format
 
 # Default target
 compile:
@@ -13,3 +13,13 @@ deploy:
 # Install dependencies
 install:
 	npm install
+
+# Linting and formatting
+lint:
+	npm run lint
+
+lint-fix:
+	npm run lint:fix
+
+format:
+	npm run format
