@@ -18,3 +18,8 @@ variable "auth0_custom_domain" {
   description = "Auth0 custom domain"
   type        = string
 }
+
+variable "base_url" {
+  description = "Base URL where session transfer worker is deployed"
+  type        = string
+}

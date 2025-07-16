@@ -20,6 +20,9 @@ fix:
 format:
 	npm run format
 
+log:
+	npx wrangler tail
+
 update-cf-secrets:
 	# Check if the secrets file exists before proceeding.
 	@if [ ! -f $(SECRETS_FILE) ]; then \
@@ -28,12 +31,10 @@ update-cf-secrets:
 	fi
 
 	@echo "Uploading secrets from $(SECRETS_FILE)..."
-	@# Read the file, filter out comments and empty lines, then loop through them.
-	@# In Makefiles, shell variables like $key need to be escaped with an extra '$' ($$key).
-	grep -v '^#' $(SECRETS_FILE) | grep -v '^$$' | while IFS='=' read -r key value; do \
+	@grep -v '^#' $(SECRETS_FILE) | grep -v '^$$' | while IFS='=' read -r key value; do \
 		processed_value=$$(echo "$$value" | sed -e 's/^"//' -e 's/"$$//'); \
 		echo "   -> Setting secret for $$key"; \
-		echo "$$processed_value" | wrangler secret put "$$key"; \
+		echo "$$processed_value" | npx wrangler secret put "$$key"; \
 	done
 
 	@echo "Secrets uploaded. Deploying worker..."

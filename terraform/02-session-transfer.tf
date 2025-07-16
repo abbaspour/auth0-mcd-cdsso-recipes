@@ -8,7 +8,10 @@ resource "auth0_client" "session_transfer" {
 
   # Additional settings can be added as needed
   # For example:
-  # callbacks = ["https://example.com/callback"]
+  callbacks = [
+    "${var.base_url}/auth/callback"
+  ]
+
   # allowed_origins = ["https://example.com"]
   # web_origins = ["https://example.com"]
   # allowed_logout_urls = ["https://example.com/logout"]
@@ -25,7 +28,7 @@ data "auth0_client" "session_transfer_data" {
   client_id = auth0_client.session_transfer.client_id
 }
 
-# Create .dev.vars file for Cloudflare Workers
+# Create .dev.vars file for Cloudflare Workers - run `make update-cf-secrets` to update Cloudflare
 resource "local_file" "dev_vars" {
   filename = "${path.module}/../02-session-transfer/.dev.vars"
   file_permission = "600"
@@ -33,6 +36,7 @@ resource "local_file" "dev_vars" {
 AUTH0_DOMAIN=${var.auth0_custom_domain}
 AUTH0_CLIENT_ID=${auth0_client.session_transfer.client_id}
 AUTH0_CLIENT_SECRET=${data.auth0_client.session_transfer_data.client_secret}
+BASE_URL=${var.base_url}
 EOT
 }
 

@@ -1,6 +1,7 @@
 name = "session-transfer"
 main = "src/index.ts"
 compatibility_date = "2025-07-01"
+compatibility_flags = [ "nodejs_compat" ]   # this is required, otherwise auth middleware throws "ReferenceError: process is not defined"
 
 workers_dev = true
 

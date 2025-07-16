@@ -1,26 +1,50 @@
 import { Hono } from 'hono';
-import { html } from 'hono/html';
+import {auth, OIDCVariables} from "@auth0/auth0-hono";
 
 interface Env {
   Bindings: {
     AUTH0_DOMAIN: string;
     AUTH0_CLIENT_ID: string;
     AUTH0_CLIENT_SECRET: string;
-  }
+    BASE_URL: string;
+  },
+  Variables: OIDCVariables;
 }
-
 
 const app = new Hono<Env>();
 
+// Configure auth middleware with Auth0 options
+app.use('/*', (c, next) => {
+  try {
+    const authMiddleware = auth({
+      domain: c.env.AUTH0_DOMAIN,
+      clientID: c.env.AUTH0_CLIENT_ID,
+      clientSecret: c.env.AUTH0_CLIENT_SECRET,
+      baseURL: c.env.BASE_URL,
+      session: {
+        secret: "password_at_least_32_characters_long",
+      },
+    });
+
+    return authMiddleware(c, next);
+  } catch (e) {
+    console.log(e);
+    throw e;
+  }
+});
+
+app.get("/", async (c) => {
+  const session = await c.var.auth0Client?.getSession(c);
+  if (!session) {
+    return c.render('<p>You are currently not authenticated. Click <a href="/login">here</a> to login.<br /></p>');
+  }
+
+  return c.text(`Hello ${session?.user?.name}!`);
+});
+
+/*
 app.get('/', (c) => {
   const { AUTH0_DOMAIN, AUTH0_CLIENT_ID, AUTH0_CLIENT_SECRET } = c.env;
-
-  // Set variables in the context
-/*
-  c.set('auth0Domain', AUTH0_DOMAIN);
-  c.set('auth0ClientId', AUTH0_CLIENT_ID);
-  c.set('auth0ClientSecret', AUTH0_CLIENT_SECRET);
-*/
 
   return c.html(html`
     <!DOCTYPE html>
@@ -60,6 +84,7 @@ app.get('/', (c) => {
     </html>
   `);
 });
+*/
 
 // noinspection JSUnusedGlobalSymbols
 export default app;
