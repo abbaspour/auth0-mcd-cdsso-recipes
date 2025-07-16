@@ -20,6 +20,21 @@ resource "auth0_client_credentials" "session_transfer_native" {
   authentication_method = "client_secret_post"
 }
 
+# Data source to get the client secret
+data "auth0_client" "session_transfer_data" {
+  client_id = auth0_client.session_transfer.client_id
+}
+
+# Create .dev.vars file for Cloudflare Workers
+resource "local_file" "dev_vars" {
+  filename = "${path.module}/../02-session-transfer/.dev.vars"
+  file_permission = "600"
+  content  = <<-EOT
+AUTH0_DOMAIN=${var.auth0_custom_domain}
+AUTH0_CLIENT_ID=${auth0_client.session_transfer.client_id}
+AUTH0_CLIENT_SECRET=${data.auth0_client.session_transfer_data.client_secret}
+EOT
+}
 
 output "session-transfer-client_id" {
   value = auth0_client.session_transfer.client_id

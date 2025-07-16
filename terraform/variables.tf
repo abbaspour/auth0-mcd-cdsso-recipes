@@ -1,5 +1,5 @@
 variable "auth0_domain" {
-  description = "Auth0 tenant domain"
+  description = "Auth0 canonical tenant domain"
   type        = string
 }
 
@@ -12,4 +12,9 @@ variable "auth0_tf_client_secret" {
   description = "Auth0 Terraform client secret"
   type        = string
   sensitive   = true
+}
+
+variable "auth0_custom_domain" {
+  description = "Auth0 custom domain"
+  type        = string
 }
