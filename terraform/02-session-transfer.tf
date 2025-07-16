@@ -28,15 +28,22 @@ data "auth0_client" "session_transfer_data" {
   client_id = auth0_client.session_transfer.client_id
 }
 
+# Generate a random 32-character string for SESSION_SECRET
+resource "random_password" "session_secret" {
+  length  = 32
+  special = false
+}
+
 # Create .dev.vars file for Cloudflare Workers - run `make update-cf-secrets` to update Cloudflare
 resource "local_file" "dev_vars" {
-  filename = "${path.module}/../02-session-transfer/.dev.vars"
+  filename = "${path.module}/../02-session-transfer/.env"
   file_permission = "600"
   content  = <<-EOT
 AUTH0_DOMAIN=${var.auth0_custom_domain}
 AUTH0_CLIENT_ID=${auth0_client.session_transfer.client_id}
 AUTH0_CLIENT_SECRET=${data.auth0_client.session_transfer_data.client_secret}
 BASE_URL=${var.base_url}
+SESSION_SECRET=${random_password.session_secret.result}
 EOT
 }
 

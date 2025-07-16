@@ -4,6 +4,10 @@ terraform {
       source  = "auth0/auth0"
       version = "~> 1.24.0"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7.2"
+    }
   }
   required_version = ">= 1.0.0"
 }
