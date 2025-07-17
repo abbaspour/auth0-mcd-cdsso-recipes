@@ -2,8 +2,16 @@ import { Context, Hono } from 'hono';
 import { setCookie, getCookie } from 'hono/cookie'
 import * as client from 'openid-client'
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const ALLOWED_LIST = [
+type AllowedEntry = {
+  from: string,
+  to: {
+    auth0_domain: string,
+    client_id: string,
+    landing_url: string,
+  }
+}
+
+const ALLOWED_LIST : AllowedEntry[] = [
   {
     from: "id.abbaspour.net",
     to: {
@@ -20,9 +28,11 @@ interface Env {
     AUTH0_CLIENT_ID: string;
     AUTH0_CLIENT_SECRET: string;
   },
+/*
   Variables: {
     config: client.Configuration;
   };
+*/
 }
 
 const app = new Hono<Env>();
@@ -32,6 +42,7 @@ app.onError((err, c) => {
   return c.text(`Internal Server Error: ${err.message}`, 500);
 });
 
+/*
 app.use(async (c, next) => {
   if (!c.var.config) {
     const config: client.Configuration = await client.discovery(
@@ -44,6 +55,7 @@ app.use(async (c, next) => {
   }
   await next();
 });
+*/
 
 app.get("/", async (c) => {
   return c.text(`session transfer service`);
@@ -52,11 +64,9 @@ app.get("/", async (c) => {
 // Login endpoint - starts authorization code flow
 app.get("/transfer", async (c) => {
 
-  const current_url = new URL(c.req.url);
-
   // Extract from and to query parameters
-  const fromDomain = current_url.searchParams.get('from');
-  const toDomain = current_url.searchParams.get('to');
+  const fromDomain = c.req.query('from');
+  const toDomain = c.req.query('to');
 
   // Validate from and to parameters
   if (!fromDomain || !toDomain) {
@@ -72,6 +82,8 @@ app.get("/transfer", async (c) => {
     return c.text('Invalid from or to domains', 400);
   }
 
+  const current_url = new URL(c.req.url);
+
   const redirect_uri: string = `https://${current_url.hostname}/callback`;
   const scope: string = 'openid profile offline_access';
 
@@ -82,9 +94,7 @@ app.get("/transfer", async (c) => {
   // Create a state object with additional information
   const stateObj = {
     random: client.randomState(),
-    client_id: allowedEntry.to.client_id,
-    auth0_domain: allowedEntry.to.auth0_domain,
-    landing_url: allowedEntry.to.landing_url
+    entry: allowedEntry
   };
 
   // Stringify and encode state object
@@ -98,20 +108,22 @@ app.get("/transfer", async (c) => {
     state
   }
 
-  const redirectTo: URL = client.buildAuthorizationUrl(c.var.config, parameters)
+  const redirectTo: URL = client.buildAuthorizationUrl(
+      getAuth0OidcConfiguration(fromDomain, c)
+      /*c.var.config*/, parameters)
 
   // Store these in cookies for the callback
   setCookie(c, 'auth_state', state, {
     httpOnly: true,
     secure: true,
-    sameSite: 'strict',
+    sameSite: 'lax',  // this is important
     path: '/'
   });
 
   setCookie(c, 'auth_code_verifier', code_verifier, {
     httpOnly: true,
     secure: true,
-    sameSite: 'strict',
+    sameSite: 'lax',
     path: '/'
   });
 
@@ -121,47 +133,90 @@ app.get("/transfer", async (c) => {
   return c.redirect(redirectTo);
 });
 
+
+const getAuth0OidcConfiguration = (domain: string, c:Context<Env>) =>
+    // same content as https://domain/.well-known/openid-configuration
+  new client.Configuration(
+      {
+        issuer: `https://${domain}/`,
+        authorization_endpoint: `https://${domain}/authorize`,
+        token_endpoint: `https://${domain}/oauth/token`,
+        jwks_uri: `https://${domain}/jwks.json`,
+
+      },
+      c.env.AUTH0_CLIENT_ID,
+      c.env.AUTH0_CLIENT_SECRET
+  );
+
 // Callback endpoint - handles the authorization code callback
 app.get("/callback", async (c) => {
+  // Check if there's an error in the callback
+
+  const error = c.req.query('error');
+
+  if (error) {
+    const errorDescription = c.req.query('error_description');
+    const errorMessage = errorDescription ? `${error}: ${errorDescription}` : error;
+    return c.text(errorMessage, 400);
+  }
 
   // Get the state and code verifier from cookies
-  const state = getCookie(c, 'auth_state');
-  const code_verifier = getCookie(c, 'auth_code_verifier');
+  const expectedState = getCookie(c, 'auth_state');
+  const pkceCodeVerifier = getCookie(c, 'auth_code_verifier');
 
-  if (!state || !code_verifier) {
+  if (!expectedState || !pkceCodeVerifier) {
     return c.text('Missing state or code verifier', 400);
   }
 
+/*
+  const stateParam = c.req.query('state');
+
+  if (!stateParam) {
+    return c.text('Missing state parameter in URL', 400);
+  }
+*/
+
+  // Decode the state parameter to extract stored values
+  const decodedState  = JSON.parse(Buffer.from(expectedState, 'base64').toString());
+
+  console.log(`decodedState: ${JSON.stringify(decodedState)}`);
+
+  // Extract the required values
+  const { entry: { from, to: {auth0_domain, client_id, landing_url} } } = decodedState;
+
   //console.log('performing exchange with following params', c.var.config, state, code_verifier, c.req.url);
 
-  const tokens: client.TokenEndpointResponse = await client.authorizationCodeGrant(
-      c.var.config,
-      new URL(c.req.url),
-      {
-        pkceCodeVerifier: code_verifier,
-        expectedState: state,
-      },
-  );
+  let tokens: client.TokenEndpointResponse;
+
+  try {
+    //const config = getAuth0OidcConfiguration(from, c);
+    const config: client.Configuration = await client.discovery(
+        new URL(`https://${from}`),
+        c.env.AUTH0_CLIENT_ID,
+        c.env.AUTH0_CLIENT_SECRET
+    );
+    console.log(`exchanging with config: ${JSON.stringify(config.clientMetadata())} ${JSON.stringify(config.serverMetadata())}`);
+
+    tokens = await client.authorizationCodeGrant(
+        //c.var.config,
+        config,
+        new URL(c.req.url),
+        {
+          pkceCodeVerifier,
+          expectedState,
+        },
+    );
+  } catch (e) {
+    console.log(`error: ${JSON.stringify(e)}`);
+    console.error(e);
+    throw e;
+  }
 
   if(!tokens.refresh_token) {
     throw new Error('Unable to refresh token');
   }
 
   const session_transfer_token = await getTransferSessionToken(c, tokens.refresh_token);
-
-    // Get the state from the URL parameter
-    const url = new URL(c.req.url);
-    const stateParam = url.searchParams.get('state');
-
-    if (!stateParam) {
-      return c.text('Missing state parameter in URL', 400);
-    }
-
-    // Decode the state parameter to extract stored values
-    const decodedState = JSON.parse(Buffer.from(stateParam, 'base64').toString());
-
-    // Extract the required values
-    const { auth0_domain, client_id, landing_url } = decodedState;
 
     // Construct the redirect URL
     const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}`;
