@@ -2,13 +2,23 @@ import { Context, Hono } from 'hono';
 import { setCookie, getCookie } from 'hono/cookie'
 import * as client from 'openid-client'
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const ALLOW_LIST = [
+  {
+    auth0_domain: "login.jobs.authlab.work",
+    to: {
+      auth0_domain: "login.jobs.devcase.io",
+      client_id: "hB2OYuu83Es7Y7CmMrazJv65atTTszf9",
+      landing_url: "https://jobs.devcase.io/login",
+    },
+  }
+]
+
 interface Env {
   Bindings: {
     AUTH0_DOMAIN: string;
     AUTH0_CLIENT_ID: string;
     AUTH0_CLIENT_SECRET: string;
-    BASE_URL: string;
-    SESSION_SECRET: string;
   },
   Variables: {
     config: client.Configuration;
@@ -17,53 +27,34 @@ interface Env {
 
 const app = new Hono<Env>();
 
-//let JWKS: ReturnType<typeof createRemoteJWKSet> | null = null;
-
-app.use('*', async (c, next) => {
-  try {
-    // Initialize JWKS if not already done
-/*
-    if (JWKS === null) {
-      // Create a JWKS URL for the Auth0 domain
-      const jwksUrl = `https://${c.env.AUTH0_DOMAIN}/.well-known/jwks.json`;
-
-      // Create a JWKS client to fetch the public keys
-      JWKS = jose.createRemoteJWKSet(new URL(jwksUrl));
-    }
-*/
-
-    // Initialize OIDC client if not already done
-    if (!c.var.config) {
-      const config: client.Configuration = await client.discovery(
-          new URL(`https://${c.env.AUTH0_DOMAIN}`),
-          c.env.AUTH0_CLIENT_ID,
-          c.env.AUTH0_CLIENT_SECRET,
-      )
-
-      c.set('config', config);
-    }
-
-    await next();
-  } catch (e) {
-    console.log(e);
-    throw e;
-  }
-});
-
 app.onError((err, c) => {
   console.log(`stack trace: ${err.stack}`);
-
   return c.text(`Internal Server Error: ${err.message}`, 500);
 });
 
+app.use(async (c, next) => {
+  if (!c.var.config) {
+    const config: client.Configuration = await client.discovery(
+        new URL(`https://${c.env.AUTH0_DOMAIN}`),
+        c.env.AUTH0_CLIENT_ID,
+        c.env.AUTH0_CLIENT_SECRET,
+    )
+
+    c.set('config', config);
+  }
+  await next();
+});
+
 app.get("/", async (c) => {
-  return c.text(`Current user is 'unknown'!`);
+  return c.text(`session transfer service`);
 });
 
 // Login endpoint - starts authorization code flow
 app.get("/login", async (c) => {
 
-  const redirect_uri: string = `${c.env.BASE_URL}/auth/callback`;
+  const current_url = new URL(c.req.url);
+
+  const redirect_uri: string = `https://${current_url.hostname}/auth/callback`;
   const scope: string = 'openid profile offline_access';
 
   const code_verifier: string = client.randomPKCECodeVerifier();
@@ -83,14 +74,14 @@ app.get("/login", async (c) => {
 
   // Store these in cookies for the callback
   setCookie(c, 'auth_state', state, {
-    httpOnly: true, 
+    httpOnly: true,
     secure: true,
     sameSite: 'strict',
     path: '/'
   });
 
   setCookie(c, 'auth_code_verifier', code_verifier, {
-    httpOnly: true, 
+    httpOnly: true,
     secure: true,
     sameSite: 'strict',
     path: '/'
@@ -113,7 +104,7 @@ app.get("/auth/callback", async (c) => {
     return c.text('Missing state or code verifier', 400);
   }
 
-  console.log('performing exchange with following params', c.var.config, state, code_verifier, c.req.url);
+  //console.log('performing exchange with following params', c.var.config, state, code_verifier, c.req.url);
 
   const tokens: client.TokenEndpointResponse = await client.authorizationCodeGrant(
       c.var.config,
