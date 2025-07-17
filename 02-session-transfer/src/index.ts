@@ -1,7 +1,6 @@
-import {Context, Hono} from 'hono';
-import {auth, OIDCVariables} from "@auth0/auth0-hono";
-import * as jose from 'jose';
-import {createRemoteJWKSet} from "jose";
+import { Context, Hono } from 'hono';
+import { setCookie, getCookie } from 'hono/cookie'
+import * as client from 'openid-client'
 
 interface Env {
   Bindings: {
@@ -11,69 +10,127 @@ interface Env {
     BASE_URL: string;
     SESSION_SECRET: string;
   },
-  Variables: OIDCVariables;
+  Variables: {
+    config: client.Configuration;
+  };
 }
 
 const app = new Hono<Env>();
 
-let JWKS: ReturnType<typeof createRemoteJWKSet> | null = null;
+//let JWKS: ReturnType<typeof createRemoteJWKSet> | null = null;
 
-// Configure auth middleware with Auth0 options
-app.use('/*', (c, next) => {
+app.use('*', async (c, next) => {
   try {
-    const authMiddleware = auth({
-      domain: c.env.AUTH0_DOMAIN,
-      clientID: c.env.AUTH0_CLIENT_ID,
-      clientSecret: c.env.AUTH0_CLIENT_SECRET,
-      baseURL: c.env.BASE_URL,
-      authorizationParams: {
-        response_type: 'code id_token',
-        scope: "openid profile offline_access",
-      },
-      session: {
-        secret: c.env.SESSION_SECRET,
-        cookie: {
-          name: "session_transfer",
-          sameSite: "strict",
-          secure: true,
-        },
-      },
-      debug: (message: string, metadata?: Record<string, unknown>) => {
-        console.log(`DEBUG ${message}, metadata: ${JSON.stringify(metadata)}`);
-      }
-    });
-
-    if(JWKS=== null) {
+    // Initialize JWKS if not already done
+/*
+    if (JWKS === null) {
       // Create a JWKS URL for the Auth0 domain
       const jwksUrl = `https://${c.env.AUTH0_DOMAIN}/.well-known/jwks.json`;
 
       // Create a JWKS client to fetch the public keys
       JWKS = jose.createRemoteJWKSet(new URL(jwksUrl));
     }
+*/
 
-    return authMiddleware(c, next);
+    // Initialize OIDC client if not already done
+    if (!c.var.config) {
+      const config: client.Configuration = await client.discovery(
+          new URL(`https://${c.env.AUTH0_DOMAIN}`),
+          c.env.AUTH0_CLIENT_ID,
+          c.env.AUTH0_CLIENT_SECRET,
+      )
+
+      c.set('config', config);
+    }
+
+    await next();
   } catch (e) {
     console.log(e);
     throw e;
   }
 });
 
-app.get("/", async (c) => {
-  const session = await c.var.auth0Client?.getSession(c);
-  if (!session) {
-    return c.render('<p>You are currently not authenticated. Click <a href="/login">here</a> to login.<br /></p>');
-  }
+app.onError((err, c) => {
+  console.log(`stack trace: ${err.stack}`);
 
-  return c.text(`Current user is ${session?.user?.name}!`);
+  return c.text(`Internal Server Error: ${err.message}`, 500);
 });
 
-app.get("/transfer", async (c) => {
-  try {
-    const token : string = await transferSession(c);
-    return c.text(`Current token ${token}`);
-  } catch (e) {
-    return c.text(`error: ${e}`);
+app.get("/", async (c) => {
+  return c.text(`Current user is 'unknown'!`);
+});
+
+// Login endpoint - starts authorization code flow
+app.get("/login", async (c) => {
+
+  const redirect_uri: string = `${c.env.BASE_URL}/auth/callback`;
+  const scope: string = 'openid profile offline_access';
+
+  const code_verifier: string = client.randomPKCECodeVerifier();
+  const code_challenge: string =
+      await client.calculatePKCECodeChallenge(code_verifier);
+  const state: string = client.randomState();
+
+  const parameters: Record<string, string> = {
+    redirect_uri,
+    scope,
+    code_challenge,
+    code_challenge_method: 'S256',
+    state
   }
+
+  const redirectTo: URL = client.buildAuthorizationUrl(c.var.config, parameters)
+
+  // Store these in cookies for the callback
+  setCookie(c, 'auth_state', state, {
+    httpOnly: true, 
+    secure: true,
+    sameSite: 'strict',
+    path: '/'
+  });
+
+  setCookie(c, 'auth_code_verifier', code_verifier, {
+    httpOnly: true, 
+    secure: true,
+    sameSite: 'strict',
+    path: '/'
+  });
+
+  // now redirect the user to redirectTo.href
+  console.log('redirecting to', redirectTo.href)
+
+  return c.redirect(redirectTo);
+});
+
+// Callback endpoint - handles the authorization code callback
+app.get("/auth/callback", async (c) => {
+
+  // Get the state and code verifier from cookies
+  const state = getCookie(c, 'auth_state');
+  const code_verifier = getCookie(c, 'auth_code_verifier');
+
+  if (!state || !code_verifier) {
+    return c.text('Missing state or code verifier', 400);
+  }
+
+  console.log('performing exchange with following params', c.var.config, state, code_verifier, c.req.url);
+
+  const tokens: client.TokenEndpointResponse = await client.authorizationCodeGrant(
+      c.var.config,
+      new URL(c.req.url),
+      {
+        pkceCodeVerifier: code_verifier,
+        expectedState: state,
+      },
+  );
+
+  if(!tokens.refresh_token) {
+    throw new Error('Unable to refresh token');
+  }
+
+  const transferSessionToken = await getTransferSessionToken(c, tokens.refresh_token);
+
+  return c.text(`transfer token: ${transferSessionToken}`);
 });
 
 type TransferSessionPayload = {
@@ -88,23 +145,12 @@ type TransferSessionPayload = {
 /**
  * Transfers the current session by exchanging the refresh token for a session transfer token
  * @param c The context object containing environment variables and session information
+ * @param refreshToken refresh token
  * @returns The access token from the response if validation passes
  */
-export async function transferSession(c: Context<Env>): Promise<string> {
-  // Get the current session and extract the refresh token
-  const session = await c.var.auth0Client?.getSession(c);
-  if (!session) {
-    throw new Error('No session available');
-  }
-
-  const refreshToken = session?.refreshToken;
-
+async function getTransferSessionToken(c: Context<Env>, refreshToken: string): Promise<string> {
   if (!refreshToken) {
     throw new Error('No refresh token available');
-  }
-
-  if(JWKS === null) {
-    throw new Error('No JWKS available');
   }
 
   // Prepare the request to the Auth0 token endpoint
@@ -131,30 +177,7 @@ export async function transferSession(c: Context<Env>): Promise<string> {
 
   // Validate the response
   if (data.issued_token_type !== "urn:auth0:params:oauth:token-type:session_transfer_token") {
-    throw new Error('Invalid issued_token_type in response');
-  }
-
-  // Validate that id_token matches current user's sub
-  if (data.id_token && session?.user?.sub) {
-    try {
-      // Verify the id_token signature and validate claims
-      const { payload } = await jose.jwtVerify(data.id_token, JWKS, {
-        issuer: `https://${c.env.AUTH0_DOMAIN}/`,  // Verify issuer matches Auth0 domain
-        audience: c.env.AUTH0_CLIENT_ID,           // Verify audience matches client ID
-      });
-
-      // Extract the `sub` claim from the payload
-      const tokenSub = payload.sub as string;
-
-      // Compare the `sub` claim with the current user's sub
-      if (tokenSub !== session.user.sub) {
-        throw new Error('ID token sub does not match current user sub');
-      }
-    } catch (error) {
-      throw new Error(`ID token validation failed: ${error}`);
-    }
-  } else {
-    throw new Error('Missing id_token or user sub for validation');
+    throw new Error(`Invalid issued_token_type in response: ${data.issued_token_type}`);
   }
 
   // Return the access token

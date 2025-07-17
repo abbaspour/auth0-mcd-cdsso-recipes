@@ -12,9 +12,8 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "@auth0/auth0-hono": "^1.1.0",
     "hono": "^4.8.5",
-    "jose": "^6.0.12"
+    "openid-client": "^6.6.2"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250715.0",
@@ -24,6 +23,6 @@
     "prettier": "^3.6.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.37.0",
-    "wrangler": "^4.24.3"
+    "wrangler": "^4.24.4"
   }
 }
