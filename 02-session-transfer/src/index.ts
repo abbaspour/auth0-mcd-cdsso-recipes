@@ -13,7 +13,7 @@ type AllowedEntry = {
 
 const ALLOWED_LIST : AllowedEntry[] = [
   {
-    from: "id.abbaspour.devcase.io",
+    from: "id.abbaspour.net",
     to: {
       auth0_domain: "id.abbaspour.authlab.work",
       client_id: "E1FfCkuVWwEBt7fYnTBY39zk6r72h3Li",
@@ -191,7 +191,7 @@ app.get("/callback", async (c) => {
 
   try {
     //const config = getAuth0OidcConfiguration(from, c);
-    const config: client.Configuration = await client.discovery(new URL(`https://${from}`), c.env.AUTH0_CLIENT_ID, c.env.AUTH0_CLIENT_SECRET);
+    const config: client.Configuration = await client.discovery(new URL(`https://${from}/`), c.env.AUTH0_CLIENT_ID, c.env.AUTH0_CLIENT_SECRET);
 
     //const config = getAuth0OidcConfiguration(from, c);
 
@@ -268,6 +268,7 @@ async function getTransferSessionToken(c: Context<Env>, refreshToken: string): P
 
   // Validate the response
   if (data.issued_token_type !== "urn:auth0:params:oauth:token-type:session_transfer_token") {
+    console.log(`incorrect response: ${JSON.stringify(data)}`);
     throw new Error(`Invalid issued_token_type in response: ${data.issued_token_type}`);
   }
 

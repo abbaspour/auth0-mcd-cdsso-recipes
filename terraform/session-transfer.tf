@@ -60,19 +60,25 @@ resource "auth0_client" "session-transfer-spa-app" {
   # For example:
   callbacks = [
     "https://app.st.authlab.work",
-    "https://app.st.devcase.io",
+    "https://app.st.abbaspour.net",
     "https://st-spa.abbaspour.workers.dev"
   ]
 
   web_origins = [
     "https://app.st.authlab.work",
-    "https://app.st.devcase.io",
+    "https://app.st.abbaspour.net",
     "https://st-spa.abbaspour.workers.dev"
   ]
 
   allowed_logout_urls = [
     "https://app.st.authlab.work",
-    "https://app.st.devcase.io",
+    "https://app.st.abbaspour.net",
+    "https://st-spa.abbaspour.workers.dev"
+  ]
+
+  allowed_origins = [
+    "https://app.st.authlab.work",
+    "https://app.st.abbaspour.net",
     "https://st-spa.abbaspour.workers.dev"
   ]
 
@@ -84,7 +90,7 @@ resource "auth0_client" "session-transfer-spa-app" {
 
 # Create .dev.vars file for Cloudflare Workers - run `make update-cf-secrets` to update Cloudflare
 resource "local_file" "auth-config" {
-  filename = "${path.module}/../app/public/auth_config.json"
+  filename = "${path.module}/../app/src/auth_config.json"
   file_permission = "600"
   content  = <<-EOT
 {

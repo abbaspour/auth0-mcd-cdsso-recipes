@@ -1,0 +1,34 @@
+@startuml
+autonumber
+
+title Cross Domain SSO with Session Transfer
+
+actor User as u
+participant "Application 1\n(app.d1.com)" as app
+participant "Application 2\n(app.d2.com)" as app2
+participant "Session Transfer\nService" as sts
+participant "Domain 1\n(id.d1.com)" as d1
+participant "Domain 2\n(id.d2.com)" as d2
+
+u -> app: access
+app --> u: response
+
+u -> sts: GET /transfer? { from=id.d1.com & to=id.d2.com }
+sts -> sts: validate from & to
+sts -> d1: 302 GET /authorize? { client_id=sts_client_id & response=code & \n redirect_uri=sts/cb & scope=openid offline_access & state={rnd, to} }
+d1 -> d1: user has session
+d1 --> sts: 302 GET /cb? {code & state}
+sts -> sts: validates state & \n exchanges code
+sts -> d1: POST /oauth/token { client_id=sts_client_id & client_secret=sts_client_secret & \n refresh_token & audience=urn:d1.auth0.com:session_transfer }
+d1 --> sts: {issued_token_type=urn:auth0:params:oauth:token-type:session_transfer_token \n access_token}
+
+sts -> d2: 302 GET /authorize? { client_id=to.client_id & redirect_uri=/login & \n session_transfer_token=access_token}
+d2 -> d2: validates session_transfer_token\n established session
+d2 -> app2: 302 GET /login? { code }
+
+app2 -> d2: 302 GET starts a new /authorize\n transaction
+d2 -> d2: session present
+d2 -> app2: /cb {code, state}
+
+app2 --> u: logged in response
+@enduml
