@@ -12,6 +12,10 @@ resource "auth0_client" "session_transfer" {
     var.worker_callback_url
   ]
 
+  grant_types = [
+    "authorization_code",
+    "refresh_token"
+  ]
   session_transfer {
     can_create_session_transfer_token = true
     enforce_device_binding            = "none"
@@ -90,11 +94,14 @@ resource "auth0_client" "session-transfer-spa-app" {
 
 # Create .dev.vars file for Cloudflare Workers - run `make update-cf-secrets` to update Cloudflare
 resource "local_file" "auth-config" {
-  filename = "${path.module}/../app/src/auth_config.json"
+  filename = "${path.module}/../spa/public/config.json"
   file_permission = "600"
   content  = <<-EOT
 {
-  "clientId": "${auth0_client.session-transfer-spa-app.client_id}"
+  "auth0": {
+    "clientId": "${auth0_client.session-transfer-spa-app.client_id}",
+    "audience": "api://jobs.saas"
+  }
 }
 EOT
 }
