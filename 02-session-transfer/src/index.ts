@@ -50,7 +50,7 @@ app.get("/", async (c) => {
 });
 
 // Login endpoint - starts authorization code flow
-app.get("/login", async (c) => {
+app.get("/transfer", async (c) => {
 
   const current_url = new URL(c.req.url);
 
@@ -94,7 +94,7 @@ app.get("/login", async (c) => {
 });
 
 // Callback endpoint - handles the authorization code callback
-app.get("/auth/callback", async (c) => {
+app.get("/callback", async (c) => {
 
   // Get the state and code verifier from cookies
   const state = getCookie(c, 'auth_state');

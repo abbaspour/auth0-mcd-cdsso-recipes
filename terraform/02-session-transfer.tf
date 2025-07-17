@@ -9,7 +9,7 @@ resource "auth0_client" "session_transfer" {
   # Additional settings can be added as needed
   # For example:
   callbacks = [
-    "${var.base_url}/auth/callback"
+    "${var.base_url}/callback"
   ]
 
   session_transfer {
