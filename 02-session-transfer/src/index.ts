@@ -13,11 +13,11 @@ type AllowedEntry = {
 
 const ALLOWED_LIST : AllowedEntry[] = [
   {
-    from: "id.abbaspour.net",
+    from: "id.abbaspour.devcase.io",
     to: {
       auth0_domain: "id.abbaspour.authlab.work",
-      client_id: "VJIEWAptlFWokl2pRC2ptswic1jCGoEC",
-      landing_url: "https://jwt.io",
+      client_id: "E1FfCkuVWwEBt7fYnTBY39zk6r72h3Li",
+      landing_url: "https://app.st.authlab.work",
     },
   }
 ]
@@ -141,8 +141,9 @@ const getAuth0OidcConfiguration = (domain: string, c:Context<Env>) =>
         issuer: `https://${domain}/`,
         authorization_endpoint: `https://${domain}/authorize`,
         token_endpoint: `https://${domain}/oauth/token`,
-        jwks_uri: `https://${domain}/jwks.json`,
-
+        jwks_uri: `https://${domain}/.well-known/jwks.json`,
+        token_endpoint_auth_methods_supported: ["client_secret_post"],
+        id_token_signing_alg_values_supported: ["RS256"]
       },
       c.env.AUTH0_CLIENT_ID,
       c.env.AUTH0_CLIENT_SECRET
@@ -190,15 +191,13 @@ app.get("/callback", async (c) => {
 
   try {
     //const config = getAuth0OidcConfiguration(from, c);
-    const config: client.Configuration = await client.discovery(
-        new URL(`https://${from}`),
-        c.env.AUTH0_CLIENT_ID,
-        c.env.AUTH0_CLIENT_SECRET
-    );
+    const config: client.Configuration = await client.discovery(new URL(`https://${from}`), c.env.AUTH0_CLIENT_ID, c.env.AUTH0_CLIENT_SECRET);
+
+    //const config = getAuth0OidcConfiguration(from, c);
+
     console.log(`exchanging with config: ${JSON.stringify(config.clientMetadata())} ${JSON.stringify(config.serverMetadata())}`);
 
     tokens = await client.authorizationCodeGrant(
-        //c.var.config,
         config,
         new URL(c.req.url),
         {
@@ -219,7 +218,7 @@ app.get("/callback", async (c) => {
   const session_transfer_token = await getTransferSessionToken(c, tokens.refresh_token);
 
     // Construct the redirect URL
-    const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}`;
+    const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}&state=fix-state`;
 
     // Redirect to the target URL
     return c.redirect(redirectUrl);

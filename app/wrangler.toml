@@ -1,0 +1,17 @@
+name = "st-spa"
+compatibility_date = "2025-07-01"
+
+workers_dev = true
+
+routes = [
+    { pattern = "app.st.authlab.work", custom_domain = true },
+    { pattern = "app.st.devcase.io", custom_domain = true }
+]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[assets]
+directory = "./public"
+not_found_handling = "single-page-application"

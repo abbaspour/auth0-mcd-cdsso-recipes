@@ -57,3 +57,4 @@ yarn-debug.log*
 yarn-error.log*
 
 .env
+auth_config.json

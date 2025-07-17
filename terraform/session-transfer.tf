@@ -48,3 +48,51 @@ EOT
 output "session-transfer-client_id" {
   value = auth0_client.session_transfer.client_id
 }
+
+resource "auth0_client" "session-transfer-spa-app" {
+  name = "session-transfer-spa-app"
+  app_type = "spa"
+
+  is_first_party             = true
+  oidc_conformant            = true
+
+  # Additional settings can be added as needed
+  # For example:
+  callbacks = [
+    "https://app.st.authlab.work",
+    "https://app.st.devcase.io",
+    "https://st-spa.abbaspour.workers.dev"
+  ]
+
+  web_origins = [
+    "https://app.st.authlab.work",
+    "https://app.st.devcase.io",
+    "https://st-spa.abbaspour.workers.dev"
+  ]
+
+  allowed_logout_urls = [
+    "https://app.st.authlab.work",
+    "https://app.st.devcase.io",
+    "https://st-spa.abbaspour.workers.dev"
+  ]
+
+  session_transfer {
+    allowed_authentication_methods = ["query"]
+  }
+
+}
+
+# Create .dev.vars file for Cloudflare Workers - run `make update-cf-secrets` to update Cloudflare
+resource "local_file" "auth-config" {
+  filename = "${path.module}/../app/public/auth_config.json"
+  file_permission = "600"
+  content  = <<-EOT
+{
+  "clientId": "${auth0_client.session-transfer-spa-app.client_id}"
+}
+EOT
+}
+
+output "session-transfer-spa" {
+  value = auth0_client.session-transfer-spa-app.client_id
+}
