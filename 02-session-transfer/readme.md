@@ -9,4 +9,4 @@
 
 ## Demo
 
-![Zoom Clips Demo](https://zoom.us/clips/share/i9i4sfAdRIOo4jZPFMiIVw)
+[Zoom Clips Demo](https://zoom.us/clips/share/i9i4sfAdRIOo4jZPFMiIVw)
