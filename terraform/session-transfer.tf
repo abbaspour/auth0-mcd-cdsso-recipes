@@ -64,8 +64,9 @@ resource "auth0_client" "session-transfer-spa-app" {
   # For example:
   callbacks = [
     "https://app.st.authlab.work",
+    "https://app.st.authlab.work/login",
     "https://app.st.abbaspour.net",
-    "https://st-spa.abbaspour.workers.dev"
+    "https://app.st.abbaspour.net/login",
   ]
 
   web_origins = [

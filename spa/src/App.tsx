@@ -2,6 +2,7 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import LoginPage from './components/LoginPage';
+import LoginRedirect from './components/LoginRedirect';
 import JobApplicationsList from './components/JobApplicationsList';
 import JobApplicationDetail from './components/JobApplicationDetail';
 import Header from './components/Header';
@@ -31,6 +32,10 @@ const App: React.FC<AppProps> = ({ apiUrl, audience }) => {
                 <Navigate to="/applications" /> : 
                 <LoginPage />
             } 
+          />
+          <Route 
+            path="/login" 
+            element={<LoginRedirect />} 
           />
           <Route 
             path="/applications" 

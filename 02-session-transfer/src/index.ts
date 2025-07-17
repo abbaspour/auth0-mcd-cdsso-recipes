@@ -17,7 +17,7 @@ const ALLOWED_LIST: AllowedEntry[] = [
     to: {
       auth0_domain: 'id.abbaspour.authlab.work',
       client_id: 'E1FfCkuVWwEBt7fYnTBY39zk6r72h3Li',
-      landing_url: 'https://app.st.authlab.work',
+      landing_url: 'https://app.st.authlab.work/login',
     },
   },
 ];
@@ -188,7 +188,7 @@ app.get('/callback', async (c) => {
   const session_transfer_token = await getTransferSessionToken(c, tokens.refresh_token);
 
   // Construct the redirect URL
-  const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}&state=fix-state`;
+  const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}`;
 
   // Redirect to the target URL
   return c.redirect(redirectUrl);
