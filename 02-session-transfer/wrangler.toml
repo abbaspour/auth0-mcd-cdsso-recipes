@@ -5,9 +5,9 @@ compatibility_flags = [ "nodejs_compat" ]   # this is required, otherwise auth m
 
 workers_dev = true
 
-routes = [
-    { pattern = "st.authlab.work", custom_domain = true }
-]
+#routes = [
+#    { pattern = "st.authlab.work", custom_domain = true }
+#]
 
 [observability]
 enabled = true

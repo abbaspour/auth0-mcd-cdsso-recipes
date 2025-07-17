@@ -3,13 +3,13 @@ import { setCookie, getCookie } from 'hono/cookie'
 import * as client from 'openid-client'
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const ALLOW_LIST = [
+const ALLOWED_LIST = [
   {
-    auth0_domain: "login.jobs.authlab.work",
+    from: "id.abbaspour.net",
     to: {
-      auth0_domain: "login.jobs.devcase.io",
-      client_id: "hB2OYuu83Es7Y7CmMrazJv65atTTszf9",
-      landing_url: "https://jobs.devcase.io/login",
+      auth0_domain: "id.abbaspour.authlab.work",
+      client_id: "VJIEWAptlFWokl2pRC2ptswic1jCGoEC",
+      landing_url: "https://jwt.io",
     },
   }
 ]
@@ -54,13 +54,41 @@ app.get("/transfer", async (c) => {
 
   const current_url = new URL(c.req.url);
 
-  const redirect_uri: string = `https://${current_url.hostname}/auth/callback`;
+  // Extract from and to query parameters
+  const fromDomain = current_url.searchParams.get('from');
+  const toDomain = current_url.searchParams.get('to');
+
+  // Validate from and to parameters
+  if (!fromDomain || !toDomain) {
+    return c.text('Missing from or to parameters', 400);
+  }
+
+  // Find matching entry in ALLOWED_LIST
+  const allowedEntry = ALLOWED_LIST.find(
+    entry => entry.from === fromDomain && entry.to.auth0_domain === toDomain
+  );
+
+  if (!allowedEntry) {
+    return c.text('Invalid from or to domains', 400);
+  }
+
+  const redirect_uri: string = `https://${current_url.hostname}/callback`;
   const scope: string = 'openid profile offline_access';
 
   const code_verifier: string = client.randomPKCECodeVerifier();
   const code_challenge: string =
       await client.calculatePKCECodeChallenge(code_verifier);
-  const state: string = client.randomState();
+
+  // Create a state object with additional information
+  const stateObj = {
+    random: client.randomState(),
+    client_id: allowedEntry.to.client_id,
+    auth0_domain: allowedEntry.to.auth0_domain,
+    landing_url: allowedEntry.to.landing_url
+  };
+
+  // Stringify and encode state object
+  const state: string = Buffer.from(JSON.stringify(stateObj)).toString('base64');
 
   const parameters: Record<string, string> = {
     redirect_uri,
@@ -119,9 +147,27 @@ app.get("/callback", async (c) => {
     throw new Error('Unable to refresh token');
   }
 
-  const transferSessionToken = await getTransferSessionToken(c, tokens.refresh_token);
+  const session_transfer_token = await getTransferSessionToken(c, tokens.refresh_token);
 
-  return c.text(`transfer token: ${transferSessionToken}`);
+    // Get the state from the URL parameter
+    const url = new URL(c.req.url);
+    const stateParam = url.searchParams.get('state');
+
+    if (!stateParam) {
+      return c.text('Missing state parameter in URL', 400);
+    }
+
+    // Decode the state parameter to extract stored values
+    const decodedState = JSON.parse(Buffer.from(stateParam, 'base64').toString());
+
+    // Extract the required values
+    const { auth0_domain, client_id, landing_url } = decodedState;
+
+    // Construct the redirect URL
+    const redirectUrl = `https://${auth0_domain}/authorize?client_id=${client_id}&redirect_uri=${landing_url}&response_type=code&session_transfer_token=${session_transfer_token}`;
+
+    // Redirect to the target URL
+    return c.redirect(redirectUrl);
 });
 
 type TransferSessionPayload = {

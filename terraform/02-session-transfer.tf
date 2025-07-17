@@ -9,7 +9,7 @@ resource "auth0_client" "session_transfer" {
   # Additional settings can be added as needed
   # For example:
   callbacks = [
-    "${var.base_url}/callback"
+    var.worker_callback_url
   ]
 
   session_transfer {
@@ -42,7 +42,6 @@ resource "local_file" "dev_vars" {
 AUTH0_DOMAIN=${var.auth0_domain}
 AUTH0_CLIENT_ID=${auth0_client.session_transfer.client_id}
 AUTH0_CLIENT_SECRET=${data.auth0_client.session_transfer_data.client_secret}
-BASE_URL=${var.base_url}
 EOT
 }
 
