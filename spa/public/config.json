@@ -2,6 +2,5 @@
   "auth0": {
     "clientId": "E1FfCkuVWwEBt7fYnTBY39zk6r72h3Li",
     "audience": "api://jobs.saas"
-  },
-  "apiUrl": "https://jobs-saas.abbaspour.workers.dev/api"
+  }
 }
