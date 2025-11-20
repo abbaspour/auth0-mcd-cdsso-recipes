@@ -13,11 +13,11 @@ type AllowedEntry = {
 
 const ALLOWED_LIST: AllowedEntry[] = [
   {
-    from: 'id.abbaspour.net',
+    from: 'dev-login.nrmaparksandresorts.com.au',
     to: {
-      auth0_domain: 'id.abbaspour.authlab.work',
-      client_id: 'E1FfCkuVWwEBt7fYnTBY39zk6r72h3Li',
-      landing_url: 'https://app.st.authlab.work/login',
+      auth0_domain: 'dev-login.turtlesands.com.au',
+      client_id: 'KtYvzaSzmowg4vuENvaLfg6jm8xUmz96',
+      landing_url: 'https://dev1.turtlesands.com.au/login',
     },
   },
 ];
@@ -27,6 +27,7 @@ interface Env {
     AUTH0_DOMAIN: string;
     AUTH0_CLIENT_ID: string;
     AUTH0_CLIENT_SECRET: string;
+    AUTH0_AUDIENCE: string;
   };
 }
 
@@ -61,7 +62,7 @@ app.get('/transfer', async (c) => {
 
   const current_url = new URL(c.req.url);
 
-  const redirect_uri: string = `https://${current_url.hostname}/callback`;
+  const redirect_uri: string = `http://${current_url.hostname}${current_url.port ? `:${current_url.port}` : ''}/callback`;
   const scope: string = 'openid profile offline_access';
 
   const code_verifier: string = client.randomPKCECodeVerifier();
@@ -220,7 +221,7 @@ async function getTransferSessionToken(c: Context<Env>, refreshToken: string): P
     client_id: c.env.AUTH0_CLIENT_ID,
     client_secret: c.env.AUTH0_CLIENT_SECRET,
     refresh_token: refreshToken,
-    audience: `urn:${c.env.AUTH0_DOMAIN}:session_transfer`,
+    audience: c.env.AUTH0_AUDIENCE,
     grant_type: 'refresh_token',
   };
 
@@ -234,7 +235,7 @@ async function getTransferSessionToken(c: Context<Env>, refreshToken: string): P
   });
 
   const data = (await response.json()) as TransferSessionPayload;
-
+  console.log(`response from token endpoint: ${JSON.stringify(data)}`);
   if (data.issued_token_type !== 'urn:auth0:params:oauth:token-type:session_transfer_token') {
     console.log(`incorrect response: ${JSON.stringify(data)}`);
     throw new Error(`Invalid issued_token_type in response: ${data.issued_token_type}`);
